@@ -1,7 +1,14 @@
 export default async function handler(req, res) {
-  const { q, engine = "google", safe = "active", page = 0 } = req.query;
+  // Handle CORS preflight
+  if (req.method === "OPTIONS") {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+    return res.status(200).end();
+  }
 
-  const serpapiKey = process.env.SERPAPI_KEY; // API key env vars me rakho
+  const { q, engine = "google", safe = "active", page = 0 } = req.query;
+  const serpapiKey = process.env.SERPAPI_KEY;
   const pageSize = 10;
 
   const params = new URLSearchParams({
@@ -22,10 +29,21 @@ export default async function handler(req, res) {
 
   try {
     const r = await fetch(`https://serpapi.com/search.json?${params}`);
-    const data = await r.json();
-    res.setHeader("Access-Control-Allow-Origin", "*"); // CORS allow
+    const text = await r.text();
+    console.log("SerpAPI raw response:", text);
+
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (e) {
+      data = { error: "Invalid JSON from SerpAPI", raw: text };
+    }
+
+    res.setHeader("Access-Control-Allow-Origin", "*");
     res.status(200).json(data);
   } catch (err) {
+    console.error("Search error:", err);
+    res.setHeader("Access-Control-Allow-Origin", "*");
     res.status(500).json({ error: "Search failed" });
   }
 }
