@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Puter Search</title>
+  <style>
+    :root{
+      --bg: #0b0f14; --panel:#121823; --muted:#9aa6b2; --text:#e6edf3; --accent:#6ee7ff;
+      --card:#0e141b; --border:#1e293b; --shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, Noto Sans, "Apple Color Emoji","Segoe UI Emoji"; background:linear-gradient(180deg, var(--bg), #0a0f1a 40%, #070b12); color:var(--text);}
+
+    .wrap{display:flex; flex-direction:column; min-height:100vh;}
+    header{position:sticky; top:0; z-index:10; backdrop-filter:saturate(150%) blur(8px); background:rgba(11,15,20,.7); border-bottom:1px solid var(--border)}
+
+    .bar{max-width:1100px; margin:0 auto; display:grid; gap:.6rem; grid-template-columns: 1fr auto auto; align-items:center; padding: .8rem 1rem;}
+    .brand{display:flex; align-items:center; gap:.6rem; font-weight:700; letter-spacing:.2px}
+    .logo{width:28px; height:28px; border-radius:10px; background:radial-gradient(circle at 30% 20%, #7dd3fc, transparent 30%), radial-gradient(circle at 70% 80%, #a78bfa, transparent 25%), linear-gradient(135deg, #1f2937, #0b1220); box-shadow: inset 0 0 0 2px rgba(255,255,255,.05)}
+
+    .search{display:flex; align-items:center; gap:.6rem; grid-column:1 / -1;}
+    .input{flex:1; display:flex; align-items:center; gap:.5rem; padding:.6rem .8rem; border:1px solid var(--border); background:var(--panel); border-radius:14px; box-shadow:var(--shadow)}
+    .input input{flex:1; background:transparent; border:0; outline:0; color:var(--text); font:inherit}
+    .input input::placeholder{color:#5e6b78}
+    .btn{border:0; padding:.55rem .9rem; border-radius:12px; background: #1f2937; color:var(--text); cursor:pointer}
+    .btn.primary{background:linear-gradient(135deg,#22d3ee,#a78bfa); color:#04121a; font-weight:700}
+    .btn:disabled{opacity:.5; cursor:not-allowed}
+
+    .controls{display:flex; gap:.5rem; flex-wrap:wrap}
+    .select, .toggle{
+      display:flex; align-items:center; gap:.5rem; background:var(--panel); border:1px solid var(--border); padding:.45rem .6rem; border-radius:12px;
+    }
+    select, .toggle input{background:transparent; color:var(--text); border:0; outline:0}
+    select{appearance:none}
+
+    main{max-width:1100px; margin: 1rem auto; padding: 0 1rem 3rem}
+    .results{display:grid; gap: .9rem}
+    .card{background:var(--card); border:1px solid var(--border); border-radius:16px; padding:1rem; box-shadow:var(--shadow)}
+    .card h3{margin:.1rem 0 .4rem; font-size:1.05rem}
+    .card a{color:#7dd3fc; text-decoration:none}
+    .card a:hover{text-decoration:underline}
+    .meta{display:flex; align-items:center; gap:.5rem; color:var(--muted); font-size:.9rem}
+    .meta img{width:14px; height:14px; border-radius:3px}
+    .desc{color:#c8d3de}
+
+    .empty{opacity:.7; text-align:center; padding:3rem 1rem}
+    .status{display:none; margin:.7rem 0; font-size:.9rem; color:var(--muted)}
+    .status.show{display:block}
+
+    footer{margin-top:auto; padding:1rem; text-align:center; color:var(--muted); font-size:.85rem; border-top:1px solid var(--border); background:#0a0f15}
+    code.cfg{padding:.15rem .35rem; background:rgba(255,255,255,.06); border:1px solid var(--border); border-radius:8px}
+
+    @media (min-width:680px){
+      .search{grid-column:auto}
+      .bar{grid-template-columns:auto 1fr auto auto}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="bar">
+        <div class="brand"><div class="logo"></div> Puter Search</div>
+
+        <div class="controls select">
+          <label for="engine">Engine</label>
+          <select id="engine" title="Choose provider">
+            <option value="google" selected>Google (via SerpAPI)</option>
+            <option value="bing">Bing (via SerpAPI)</option>
+            <option value="duckduckgo">DuckDuckGo (redirect)</option>
+            <option value="google-web">Google (redirect)</option>
+            <option value="bing-web">Bing (redirect)</option>
+          </select>
+        </div>
+
+        <label class="controls toggle" title="Filter explicit results">
+          <input type="checkbox" id="safe" checked />
+          <span>SafeSearch</span>
+        </label>
+      </div>
+
+      <div class="bar search">
+        <div class="input" role="search" aria-label="Search the web">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+          <input id="q" type="text" placeholder="Search anything… (Ctrl/⌘+K)" list="suggestions" autocomplete="off" />
+          <datalist id="suggestions"></datalist>
+          <button id="btn" class="btn primary">Search</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="status" id="status">Ready</div>
+      <div class="results" id="results"></div>
+      <div class="empty" id="empty">Type a query and hit <b>Search</b>. Tips: Use quotes for exact phrases, add <code>site:example.com</code>, or <code>filetype:pdf</code>.</div>
+      <button id="more" class="btn" style="display:none;margin:1rem auto 0;">Load more</button>
+    </main>
+
+    <footer>
+      Works fully with a <b>SerpAPI</b> key. Without a key, it redirects your query to public engines. Add your key inside <code class="cfg">CONFIG.serpapiKey</code> in the source.
+    </footer>
+  </div>
+
+  <script>
+    // ====== BASIC CONFIG ======
+    const CONFIG = {
+      serpapiKey: "a4a8bbd86ccd4bffb62f4b234c49bc0d351c0b5a65262bf3afbcc22b473e8c0f", // 👉 Paste your key here to enable in‑app results
+      pageSize: 10
+    };
+
+    // ====== STATE ======
+    let state = {
+      q: "",
+      engine: "google",
+      page: 0,
+      safesearch: true,
+      loading: false
+    };
+
+    const els = {
+      q: document.getElementById('q'),
+      btn: document.getElementById('btn'),
+      results: document.getElementById('results'),
+      empty: document.getElementById('empty'),
+      more: document.getElementById('more'),
+      engine: document.getElementById('engine'),
+      safe: document.getElementById('safe'),
+      status: document.getElementById('status'),
+      suggestions: document.getElementById('suggestions')
+    };
+
+    // Keyboard shortcut – focus search
+    window.addEventListener('keydown', (e)=>{
+      if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k'){
+        e.preventDefault(); els.q.focus(); els.q.select();
+      }
+    });
+
+    // Suggest using Wikipedia (CORS-friendly)
+    let suggestController;
+    els.q.addEventListener('input', async ()=>{
+      const term = els.q.value.trim();
+      if (!term) return;
+      try{
+        suggestController?.abort();
+        suggestController = new AbortController();
+        const r = await fetch(`https://en.wikipedia.org/w/api.php?action=opensearch&origin=*&search=${encodeURIComponent(term)}&limit=6` ,{signal:suggestController.signal});
+        const data = await r.json();
+        const list = (data[1]||[]);
+        els.suggestions.innerHTML = list.map(x=>`<option value="${escapeHtml(x)}"></option>`).join("");
+      }catch(err){/* ignore */}
+    });
+
+    // Events
+    els.btn.addEventListener('click', () => startSearch());
+    els.q.addEventListener('keydown', e=>{ if(e.key==='Enter') startSearch(); });
+    els.engine.addEventListener('change', ()=> state.engine = els.engine.value);
+    els.safe.addEventListener('change', ()=> state.safesearch = els.safe.checked);
+    els.more.addEventListener('click', ()=> fetchAndRender(true));
+
+    function startSearch(){
+      const q = els.q.value.trim();
+      if(!q) return;
+      state.q = q; state.page = 0;
+      els.results.innerHTML = ''; els.empty.style.display='none';
+      if (!CONFIG.serpapiKey || ['duckduckgo','google-web','bing-web'].includes(state.engine)){
+        // Fallback: redirect to selected engine in a new tab
+        const url = redirectURL(state.engine, q, state.safesearch);
+        window.open(url, '_blank');
+        // Also show a lightweight on-page meta card so app still feels responsive
+        renderInfoCard(`Opened <b>${providerName(state.engine)}</b> in a new tab for: <em>${escapeHtml(q)}</em>. Add a <code class="cfg">serpapiKey</code> to see results here.`)
+        return;
+      }
+      fetchAndRender(false);
+    }
+
+    async function fetchAndRender(loadMore){
+      if(state.loading) return; state.loading=true;
+      els.status.classList.add('show');
+      els.status.textContent = loadMore? 'Loading more…' : 'Searching…';
+
+      try{
+        const params = new URLSearchParams({
+          q: state.q,
+          api_key: CONFIG.serpapiKey,
+          num: String(CONFIG.pageSize),
+        });
+
+        // pagination per engine
+        if(state.engine==='google'){
+          if(state.page>0) params.set('start', String(state.page * CONFIG.pageSize));
+          params.set('engine','google');
+          params.set('safe', state.safesearch ? 'active':'off');
+        } else if(state.engine==='bing'){
+          params.set('engine','bing');
+          if(state.page>0) params.set('offset', String(state.page * CONFIG.pageSize));
+          params.set('safe', state.safesearch ? 'moderate':'off');
+        }
+
+        const url = `/api/search?${params.toString()}`;
+        const res = await fetch(url);
+        if(!res.ok) throw new Error('Search error');
+        const data = await res.json();
+        const items = normalizeResults(data, state.engine);
+
+        if(!loadMore && items.length===0){
+          els.empty.style.display='block';
+          els.empty.innerHTML = `No results. Try broadening your query or using a different engine.`;
+        }
+
+        appendResults(items);
+        state.page++;
+        els.more.style.display = items.length >= CONFIG.pageSize ? 'inline-block' : 'none';
+      }catch(err){
+        renderError(err.message || 'Something went wrong.');
+      }finally{
+        state.loading=false; els.status.classList.remove('show');
+      }
+    }
+
+    function normalizeResults(data, engine){
+      if(engine==='google'){
+        const list = data.organic_results || [];
+        return list.map(it=>({
+          title: it.title,
+          url: it.link,
+          snippet: it.snippet || '',
+          favicon: it.favicon || `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname(it.link))}&sz=64`
+        }));
+      }
+      if(engine==='bing'){
+        const list = (data.organic_results || data.items || []);
+        return list.map(it=>({
+          title: it.title || it.name,
+          url: it.link || it.url,
+          snippet: it.snippet || it.snippet_highlighted_words?.join(' … ') || '',
+          favicon: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname(it.link||it.url))}&sz=64`
+        }));
+      }
+      return [];
+    }
+
+    function appendResults(items){
+      if(!items.length) return;
+      els.results.insertAdjacentHTML('beforeend', items.map(cardHTML).join(''));
+    }
+
+    function cardHTML(it){
+      return `<article class="card">
+        <div class="meta">
+          <img src="${it.favicon}" alt="" />
+          <span>${escapeHtml(hostname(it.url))}</span>
+        </div>
+        <h3><a href="${it.url}">${escapeHtml(it.title)}</a></h3>
+        <div class="desc">${escapeHtml(it.snippet)}</div>
+      </article>`;
+    }
+
+    function renderInfoCard(html){
+      els.results.insertAdjacentHTML('afterbegin', `<div class="card">${html}</div>`);
+    }
+
+    function renderError(msg){
+      els.results.insertAdjacentHTML('afterbegin', `<div class="card">⚠️ ${escapeHtml(msg)}</div>`);
+    }
+
+    function providerName(id){
+      return {
+        'duckduckgo':'DuckDuckGo', 'google-web':'Google', 'bing-web':'Bing', 'google':'Google', 'bing':'Bing'
+      }[id] || 'Web';
+    }
+
+    function redirectURL(engine,q,safe){
+      const s = safe? '1':'0';
+      if(engine==='duckduckgo') return `https://duckduckgo.com/?q=${encodeURIComponent(q)}&kp=${safe?1:-2}`;
+      if(engine==='google-web') return `https://www.google.com/search?q=${encodeURIComponent(q)}&safe=${safe?'active':'off'}`;
+      if(engine==='bing-web') return `https://www.bing.com/search?q=${encodeURIComponent(q)}&adlt=${safe?'strict':'off'}`;
+      // default fallback
+      return `https://duckduckgo.com/?q=${encodeURIComponent(q)}`;
+    }
+
+    function hostname(url){ try { return new URL(url).hostname.replace(/^www\./,''); } catch { return url; } }
+    function escapeHtml(s){
+    return (s || '').replace(/[&<>"]/g, c => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;'
+    }[c]));
+    }
+
+    // Prefill from URL hash so you can make shortcuts like index.html#q=puter
+    (function initFromHash(){
+      const m = new URLSearchParams(location.hash.replace(/^#/,'') );
+      const q = m.get('q');
+      const engine = m.get('engine');
+      const safe = m.get('safe');
+      if(q){ els.q.value = q; }
+      if(engine){ els.engine.value = engine; state.engine = engine; }
+      if(safe){ const on = safe!=='off'; els.safe.checked = on; state.safesearch = on; }
+      if(q) startSearch();
+    })();
+  </script>
+</body>
+</html>
