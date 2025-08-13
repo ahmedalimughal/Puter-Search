@@ -303,12 +303,22 @@
       if(q) startSearch();
     })();
 
-    const r = await fetch(`https://serpapi.com/search.json?${params}`);
-    const text = await r.text();
-    console.log("SerpAPI response:", text);
-    const data = JSON.parse(text);
-    res.json(data);
-
   </script>
+  <script>
+  async function startSearch() {
+    const query = document.getElementById("q").value;
+    if (!query) return;
+
+    const url = `/api/search?q=${encodeURIComponent(query)}&engine=google&safe=active&page=0`;
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      console.log("Results:", data);
+      // Yahan apne results render kar lo
+    } catch (err) {
+      console.error("Error:", err);
+    }
+  }
+</script>
 </body>
 </html>
